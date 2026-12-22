@@ -1639,6 +1639,13 @@ function Footer({ setView, user }) {
         </p>
       </div>
       <div style={{ textAlign: "center" }}>
+        <a
+          href={"https://wa.me/?text=" + encodeURIComponent("Pais de Prematuros — histórias reais, fé, incentivo e músicas que sustentam famílias de prematuros. Respire fundo, você não está sozinho(a): https://is.gd/paisdeprematuro")}
+          target="_blank" rel="noreferrer"
+          style={{ display: "inline-flex", alignItems: "center", gap: 8, fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: 13.5, color: "#1F5C3D", background: "#C6EFD9", padding: "11px 20px", borderRadius: 999, textDecoration: "none", marginBottom: 16 }}
+        >
+          <Send size={15} /> Compartilhar no WhatsApp
+        </a>
         <p style={{ fontSize: 13, color: "#B4AC9C", margin: "0 0 8px" }}>Feito com 💚 para famílias que atravessam a jornada da prematuridade. Histórias são publicadas só com autorização de quem enviou e após moderação; para pedir remoção, fale com o administrador no grupo.</p>
         {user?.isAdmin && (
           <button onClick={() => setView("admin")} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 11.5, color: "#D6D0C2", textDecoration: "underline" }}>
