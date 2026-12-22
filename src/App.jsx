@@ -884,7 +884,7 @@ function LoginModal({ onClose, onLogin, onAdminLogin }) {
       {tab === "user" ? (
         <>
           <p style={{ fontSize: 13.5, color: "#9C9384", margin: "0 0 18px" }}>
-            Para comentar ou compartilhar sua história, faça login. Nesta demonstração, escolha uma opção e diga como quer ser chamado(a).
+            Para comentar ou compartilhar sua história, diga como quer ser chamado(a).
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 16 }}>
             <SocialLoginButton label="Continuar com Google" color="#EA4335" name={name} setName={setName} onLogin={onLogin} />
@@ -908,9 +908,6 @@ function LoginModal({ onClose, onLogin, onAdminLogin }) {
           <button disabled={!adminPassword.trim()} onClick={handleAdminSubmit} style={{ ...primaryBtnStyle, width: "100%", marginTop: 14, opacity: adminPassword.trim() ? 1 : 0.5 }}>
             Acessar Painel
           </button>
-          <p style={{ fontSize: 12, color: "#B4AC9C", marginTop: 14, textAlign: "center" }}>
-            💡 Senha padrão: <code style={{ background: "#F5F1E8", padding: "2px 6px", borderRadius: 4 }}>admin123</code>
-          </p>
         </>
       )}
     </Modal>
