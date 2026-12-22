@@ -304,13 +304,16 @@ export default function App() {
 
   const submitToDb = async (table, row) => {
     if (!supabase) { showToast("Envio indisponível no momento. Tente mais tarde."); return null; }
-    const { data, error } = await supabase.from(table).insert(row).select().single();
+    // Sem .select() no retorno: a linha nasce pendente e a leitura pública só
+    // enxerga aprovados, então pedir a linha de volta violaria o RLS.
+    const withId = { id: crypto.randomUUID(), ...row };
+    const { error } = await supabase.from(table).insert(withId);
     if (error) {
       console.error(error);
       showToast("Não foi possível enviar agora. Confira sua conexão e tente de novo.");
       return null;
     }
-    return data;
+    return { ...withId, created_at: new Date().toISOString() };
   };
 
   const handleNewStory = async (data) => {
