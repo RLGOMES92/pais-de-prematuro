@@ -78,3 +78,10 @@ create policy "admin total" on public.encouragements
   for all to authenticated
   using ((auth.jwt() ->> 'email') = 'rlgomes92@gmail.com')
   with check ((auth.jwt() ->> 'email') = 'rlgomes92@gmail.com');
+
+-- Privilégios das tabelas (o RLS acima decide quais linhas cada um acessa)
+grant usage on schema public to anon, authenticated;
+grant select, insert on public.stories, public.faith_moments, public.encouragements
+  to anon, authenticated;
+grant update, delete on public.stories, public.faith_moments, public.encouragements
+  to authenticated;
