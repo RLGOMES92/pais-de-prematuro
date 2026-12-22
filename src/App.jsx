@@ -5,6 +5,7 @@ import {
   ChevronDown, ChevronUp, Sparkles, LogOut, Send, Loader2, BookHeart,
   BookOpen, Quote, ChevronLeft, ChevronRight, Info, HandHeart, AlertCircle
 } from "lucide-react";
+import { supabase, ADMIN_EMAIL } from "./lib/supabase.js";
 
 const FONT_IMPORT = `
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Nunito:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap');
@@ -21,7 +22,6 @@ const PASTEL = {
   peachDark: "#B5703F",
 };
 
-const ADMIN_PASSWORD = "admin123";
 const STORIES_PER_PAGE = 5;
 
 const STATUS_META = {
@@ -144,6 +144,31 @@ const storage = {
   },
 };
 
+const mapStory = (r) => ({
+  id: r.id, babyName: r.baby_name, weeks: r.weeks, weight: r.weight,
+  status: r.status, text: r.text, photo: r.photo, authorName: r.author_name,
+  updates: r.updates || [], postStatus: r.post_status, createdAt: r.created_at,
+  fromDb: true,
+});
+const mapFaith = (r) => ({
+  id: r.id, verseText: r.verse_text, reference: r.reference, message: r.message,
+  authorName: r.author_name, postStatus: r.post_status, createdAt: r.created_at,
+  fromDb: true,
+});
+const mapEncouragement = (r) => ({
+  id: r.id, phrase: r.phrase, authorName: r.author_name,
+  postStatus: r.post_status, createdAt: r.created_at, fromDb: true,
+});
+
+function ConsentCheckbox({ checked, onChange, label }) {
+  return (
+    <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 12.5, color: "#5C5648", lineHeight: 1.55, margin: "4px 0 6px", cursor: "pointer" }}>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} style={{ marginTop: 3, flexShrink: 0 }} />
+      <span>{label}</span>
+    </label>
+  );
+}
+
 function resizeImage(file, maxWidth = 480) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -167,12 +192,20 @@ function resizeImage(file, maxWidth = 480) {
 }
 
 export default function App() {
-  const [stories, setStories] = useState([]);
-  const [faithMoments, setFaithMoments] = useState([]);
-  const [encouragements, setEncouragements] = useState([]);
+  const [stories, setStories] = useState(SEED_STORIES);
+  const [faithMoments, setFaithMoments] = useState(SEED_FAITH);
+  const [encouragements, setEncouragements] = useState(SEED_ENCOURAGEMENT);
+  const [pending, setPending] = useState({ stories: [], faith: [], encouragements: [] });
+  const [mySubmissions, setMySubmissions] = useState(() => {
+    try { return JSON.parse(localStorage.getItem("my-submissions") || '{"stories":[],"faith":[],"encouragements":[]}'); }
+    catch { return { stories: [], faith: [], encouragements: [] }; }
+  });
   const [loading, setLoading] = useState(true);
 
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => {
+    const name = localStorage.getItem("visitor-name");
+    return name ? { name, isAdmin: false } : null;
+  });
   const [view, setView] = useState("home");
   const [activeTab, setActiveTab] = useState("depoimentos");
   const [filter, setFilter] = useState("todos");
@@ -186,124 +219,158 @@ export default function App() {
   const [editingStory, setEditingStory] = useState(null);
   const [toast, setToast] = useState(null);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const [s, f, e] = await Promise.all([
-          storage.get("stories-list"),
-          storage.get("faith-list"),
-          storage.get("encouragement-list"),
-        ]);
-        setStories(s?.value ? JSON.parse(s.value) : SEED_STORIES);
-        setFaithMoments(f?.value ? JSON.parse(f.value) : SEED_FAITH);
-        setEncouragements(e?.value ? JSON.parse(e.value) : SEED_ENCOURAGEMENT);
-        if (!s?.value) await storage.set("stories-list", JSON.stringify(SEED_STORIES));
-        if (!f?.value) await storage.set("faith-list", JSON.stringify(SEED_FAITH));
-        if (!e?.value) await storage.set("encouragement-list", JSON.stringify(SEED_ENCOURAGEMENT));
-      } catch (err) {
-        setStories(SEED_STORIES);
-        setFaithMoments(SEED_FAITH);
-        setEncouragements(SEED_ENCOURAGEMENT);
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
-
-  const persistStories = useCallback(async (next) => {
-    setStories(next);
-    try { await storage.set("stories-list", JSON.stringify(next)); } catch (e) { console.error(e); }
-  }, []);
-  const persistFaith = useCallback(async (next) => {
-    setFaithMoments(next);
-    try { await storage.set("faith-list", JSON.stringify(next)); } catch (e) { console.error(e); }
-  }, []);
-  const persistEncouragement = useCallback(async (next) => {
-    setEncouragements(next);
-    try { await storage.set("encouragement-list", JSON.stringify(next)); } catch (e) { console.error(e); }
-  }, []);
-
-  const showToast = (msg) => {
+  const showToast = useCallback((msg) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 2800);
+    setTimeout(() => setToast(null), 3600);
+  }, []);
+
+  const loadApproved = useCallback(async () => {
+    if (!supabase) { setLoading(false); return; }
+    try {
+      const [st, fa, en] = await Promise.all([
+        supabase.from("stories").select("*").eq("post_status", "aprovado").order("created_at", { ascending: false }),
+        supabase.from("faith_moments").select("*").eq("post_status", "aprovado").order("created_at", { ascending: false }),
+        supabase.from("encouragements").select("*").eq("post_status", "aprovado").order("created_at", { ascending: false }),
+      ]);
+      if (!st.error) setStories([...(st.data || []).map(mapStory), ...SEED_STORIES]);
+      if (!fa.error) setFaithMoments([...(fa.data || []).map(mapFaith), ...SEED_FAITH]);
+      if (!en.error) setEncouragements([...(en.data || []).map(mapEncouragement), ...SEED_ENCOURAGEMENT]);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loadPending = useCallback(async () => {
+    if (!supabase) return;
+    const [st, fa, en] = await Promise.all([
+      supabase.from("stories").select("*").eq("post_status", "pendente").order("created_at", { ascending: true }),
+      supabase.from("faith_moments").select("*").eq("post_status", "pendente").order("created_at", { ascending: true }),
+      supabase.from("encouragements").select("*").eq("post_status", "pendente").order("created_at", { ascending: true }),
+    ]);
+    setPending({
+      stories: (st.data || []).map(mapStory),
+      faith: (fa.data || []).map(mapFaith),
+      encouragements: (en.data || []).map(mapEncouragement),
+    });
+  }, []);
+
+  useEffect(() => { loadApproved(); }, [loadApproved]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const applySession = (session) => {
+      if (session?.user?.email === ADMIN_EMAIL) {
+        setUser({ name: "Administrador", isAdmin: true });
+        loadPending();
+      }
+    };
+    supabase.auth.getSession().then(({ data }) => applySession(data.session));
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => applySession(session));
+    return () => listener.subscription.unsubscribe();
+  }, [loadPending]);
+
+  const rememberSubmission = (kind, item) => {
+    setMySubmissions((prev) => {
+      const next = { ...prev, [kind]: [item, ...(prev[kind] || [])] };
+      try { localStorage.setItem("my-submissions", JSON.stringify(next)); } catch (e) { console.error(e); }
+      return next;
+    });
   };
 
   const handleLogin = (name) => {
+    localStorage.setItem("visitor-name", name);
     setUser({ name, isAdmin: false });
     setShowLogin(false);
     showToast(`Bem-vindo(a), ${name}! ✨`);
   };
-  const handleAdminLogin = (password) => {
-    if (password === ADMIN_PASSWORD) {
-      setUser({ name: "Administrador", isAdmin: true });
-      setShowLogin(false);
-      showToast("Você entrou como admin! 🔑");
-      return true;
-    }
-    return false;
+  const handleAdminLogin = async (email) => {
+    if (!supabase) return { ok: false, message: "Banco de dados não configurado." };
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: window.location.origin + window.location.pathname },
+    });
+    if (error) return { ok: false, message: "Não foi possível enviar o link. Confira o e-mail e tente de novo." };
+    return { ok: true, message: "Link de acesso enviado! Abra seu e-mail e clique no link para entrar no painel. 📩" };
   };
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (user?.isAdmin && supabase) await supabase.auth.signOut();
+    localStorage.removeItem("visitor-name");
     setUser(null);
     setView("home");
     showToast("Você saiu. Volte sempre que precisar. 💛");
   };
 
+  const submitToDb = async (table, row) => {
+    if (!supabase) { showToast("Envio indisponível no momento. Tente mais tarde."); return null; }
+    const { data, error } = await supabase.from(table).insert(row).select().single();
+    if (error) {
+      console.error(error);
+      showToast("Não foi possível enviar agora. Confira sua conexão e tente de novo.");
+      return null;
+    }
+    return data;
+  };
+
   const handleNewStory = async (data) => {
-    const newStory = {
-      id: "story-" + Date.now(), ...data, authorName: user.name,
-      updates: [], postStatus: "pendente", createdAt: Date.now(),
-    };
-    await persistStories([newStory, ...stories]);
+    const row = await submitToDb("stories", {
+      baby_name: data.babyName, weeks: data.weeks, weight: data.weight,
+      status: data.status, text: data.text, photo: data.photo || null,
+      author_name: user.name, post_status: "pendente", consent: true,
+    });
+    if (!row) return false;
+    rememberSubmission("stories", mapStory(row));
     setShowNewStory(false);
     showToast("Sua história foi enviada e está aguardando aprovação. 🌱");
+    return true;
   };
-  const handleAddUpdate = async (storyId, updateText, dateStr) => {
-    const next = stories.map((s) =>
-      s.id === storyId ? { ...s, updates: [{ date: dateStr, text: updateText }, ...(s.updates || [])] } : s
-    );
-    await persistStories(next);
-    showToast("Jornada atualizada!");
-  };
-  const handleEditText = async (storyId, newText, newStatus) => {
-    const next = stories.map((s) => (s.id === storyId ? { ...s, text: newText, status: newStatus } : s));
-    await persistStories(next);
-    setEditingStory(null);
-    showToast("História atualizada com carinho.");
-  };
-  const handleModerateStory = async (id, decision) => {
-    const next = decision === "aprovar"
-      ? stories.map((s) => (s.id === id ? { ...s, postStatus: "aprovado" } : s))
-      : stories.filter((s) => s.id !== id);
-    await persistStories(next);
-    showToast(decision === "aprovar" ? "Depoimento aprovado." : "Depoimento removido.");
-  };
-
   const handleNewFaith = async (data) => {
-    const newFaith = { id: "faith-" + Date.now(), ...data, authorName: user.name, postStatus: "pendente", createdAt: Date.now() };
-    await persistFaith([newFaith, ...faithMoments]);
+    const row = await submitToDb("faith_moments", {
+      verse_text: data.verseText, reference: data.reference || null,
+      message: data.message || null, author_name: user.name,
+      post_status: "pendente", consent: true,
+    });
+    if (!row) return false;
+    rememberSubmission("faith", mapFaith(row));
     setShowNewFaith(false);
     showToast("Seu momento de fé foi enviado para aprovação. 🙏");
+    return true;
   };
-  const handleModerateFaith = async (id, decision) => {
-    const next = decision === "aprovar"
-      ? faithMoments.map((f) => (f.id === id ? { ...f, postStatus: "aprovado" } : f))
-      : faithMoments.filter((f) => f.id !== id);
-    await persistFaith(next);
-    showToast(decision === "aprovar" ? "Momento de fé aprovado." : "Momento de fé removido.");
-  };
-
   const handleNewEncouragement = async (data) => {
-    const newEnc = { id: "enc-" + Date.now(), ...data, authorName: user.name, postStatus: "pendente", createdAt: Date.now() };
-    await persistEncouragement([newEnc, ...encouragements]);
+    const row = await submitToDb("encouragements", {
+      phrase: data.phrase, author_name: user.name,
+      post_status: "pendente", consent: true,
+    });
+    if (!row) return false;
+    rememberSubmission("encouragements", mapEncouragement(row));
     setShowNewEncouragement(false);
     showToast("Sua frase foi enviada para aprovação. 💛");
+    return true;
   };
-  const handleModerateEncouragement = async (id, decision) => {
-    const next = decision === "aprovar"
-      ? encouragements.map((e) => (e.id === id ? { ...e, postStatus: "aprovado" } : e))
-      : encouragements.filter((e) => e.id !== id);
-    await persistEncouragement(next);
-    showToast(decision === "aprovar" ? "Frase aprovada." : "Frase removida.");
+
+  const moderate = async (table, id, decision, okMsg, removeMsg) => {
+    if (!supabase) return;
+    const { error } = decision === "aprovar"
+      ? await supabase.from(table).update({ post_status: "aprovado" }).eq("id", id)
+      : await supabase.from(table).delete().eq("id", id);
+    if (error) { console.error(error); showToast("Não foi possível concluir. Tente de novo."); return; }
+    showToast(decision === "aprovar" ? okMsg : removeMsg);
+    await Promise.all([loadPending(), loadApproved()]);
+  };
+  const handleModerateStory = (id, decision) => moderate("stories", id, decision, "Depoimento aprovado e publicado. 💚", "Depoimento removido.");
+  const handleModerateFaith = (id, decision) => moderate("faith_moments", id, decision, "Momento de fé aprovado e publicado. 🙏", "Momento de fé removido.");
+  const handleModerateEncouragement = (id, decision) => moderate("encouragements", id, decision, "Frase aprovada e publicada. 💛", "Frase removida.");
+
+  // Edição/atualização de jornada: só o administrador, direto no banco.
+  const handleAdminSaveStory = async (story, { text, status, updates }) => {
+    if (!supabase) return;
+    const { error } = await supabase.from("stories")
+      .update({ text, status, updates }).eq("id", story.id);
+    if (error) { console.error(error); showToast("Não foi possível salvar. Tente de novo."); return; }
+    setEditingStory(null);
+    showToast("História atualizada com carinho.");
+    await loadApproved();
   };
 
   const toggleExpand = (id) => setExpanded((e) => ({ ...e, [id]: !e[id] }));
@@ -319,13 +386,7 @@ export default function App() {
   const approvedFaith = useMemo(() => faithMoments.filter((f) => f.postStatus === "aprovado"), [faithMoments]);
   const approvedEncouragements = useMemo(() => encouragements.filter((e) => e.postStatus === "aprovado"), [encouragements]);
 
-  const myStories = user ? stories.filter((s) => s.authorName === user.name) : [];
-  const myFaith = user ? faithMoments.filter((f) => f.authorName === user.name) : [];
-  const myEncouragements = user ? encouragements.filter((e) => e.authorName === user.name) : [];
-
-  const pendingCount = stories.filter((s) => s.postStatus === "pendente").length
-    + faithMoments.filter((f) => f.postStatus === "pendente").length
-    + encouragements.filter((e) => e.postStatus === "pendente").length;
+  const pendingCount = pending.stories.length + pending.faith.length + pending.encouragements.length;
 
   const scrollToTabs = (tab) => {
     setActiveTab(tab);
@@ -394,19 +455,26 @@ export default function App() {
 
       {view === "myStories" && user && (
         <MyStuff
-          stories={myStories} faith={myFaith} encouragements={myEncouragements}
-          onEditStory={(s) => setEditingStory(s)}
+          stories={mySubmissions.stories} faith={mySubmissions.faith}
+          encouragements={mySubmissions.encouragements}
+          approvedIds={new Set([
+            ...stories.map((x) => x.id),
+            ...faithMoments.map((x) => x.id),
+            ...encouragements.map((x) => x.id),
+          ])}
         />
       )}
 
       {view === "admin" && user?.isAdmin && (
         <AdminPanel
-          stories={stories.filter((s) => s.postStatus === "pendente")}
-          faith={faithMoments.filter((f) => f.postStatus === "pendente")}
-          encouragements={encouragements.filter((e) => e.postStatus === "pendente")}
+          stories={pending.stories}
+          faith={pending.faith}
+          encouragements={pending.encouragements}
+          approvedStories={stories.filter((x) => x.fromDb)}
           onModerateStory={handleModerateStory}
           onModerateFaith={handleModerateFaith}
           onModerateEncouragement={handleModerateEncouragement}
+          onEditStory={(story) => setEditingStory(story)}
         />
       )}
       {view === "admin" && !user?.isAdmin && (
@@ -424,7 +492,7 @@ export default function App() {
       {showNewFaith && <NewFaithModal onClose={() => setShowNewFaith(false)} onSubmit={handleNewFaith} />}
       {showNewEncouragement && <NewEncouragementModal onClose={() => setShowNewEncouragement(false)} onSubmit={handleNewEncouragement} />}
       {editingStory && (
-        <EditStoryModal story={editingStory} onClose={() => setEditingStory(null)} onSaveText={handleEditText} onAddUpdate={handleAddUpdate} />
+        <EditStoryModal story={editingStory} onClose={() => setEditingStory(null)} onSave={(data) => handleAdminSaveStory(editingStory, data)} />
       )}
       {toast && <Toast message={toast} />}
     </div>
@@ -866,64 +934,48 @@ function GuideTab() {
 function LoginModal({ onClose, onLogin, onAdminLogin }) {
   const [name, setName] = useState("");
   const [tab, setTab] = useState("user");
-  const [adminPassword, setAdminPassword] = useState("");
-  const [adminError, setAdminError] = useState("");
+  const [adminEmail, setAdminEmail] = useState("");
+  const [adminMsg, setAdminMsg] = useState("");
+  const [sending, setSending] = useState(false);
 
-  const handleAdminSubmit = () => {
-    if (onAdminLogin(adminPassword)) { onClose(); }
-    else { setAdminError("Senha incorreta"); setAdminPassword(""); setTimeout(() => setAdminError(""), 3000); }
+  const handleAdminSubmit = async () => {
+    setSending(true);
+    const result = await onAdminLogin(adminEmail.trim());
+    setSending(false);
+    setAdminMsg(result.message);
   };
 
   return (
     <Modal onClose={onClose} title="Entrar" icon={<LogIn size={18} />}>
       <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-        <TabBtn active={tab === "user"} onClick={() => { setTab("user"); setAdminError(""); }}>Participante</TabBtn>
-        <TabBtn active={tab === "admin"} onClick={() => { setTab("admin"); setAdminError(""); }}>Administrador</TabBtn>
+        <TabBtn active={tab === "user"} onClick={() => { setTab("user"); setAdminMsg(""); }}>Participante</TabBtn>
+        <TabBtn active={tab === "admin"} onClick={() => { setTab("admin"); setAdminMsg(""); }}>Administrador</TabBtn>
       </div>
 
       {tab === "user" ? (
         <>
           <p style={{ fontSize: 13.5, color: "#9C9384", margin: "0 0 18px" }}>
-            Para comentar ou compartilhar sua história, diga como quer ser chamado(a).
+            Para compartilhar sua história, diga como quer ser chamado(a). Não precisa de senha.
           </p>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 16 }}>
-            <SocialLoginButton label="Continuar com Google" color="#EA4335" name={name} setName={setName} onLogin={onLogin} />
-            <SocialLoginButton label="Continuar com Facebook" color="#1877F2" name={name} setName={setName} onLogin={onLogin} />
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "6px 0 14px" }}>
-            <div style={{ flex: 1, height: 1, background: "#F0EBE0" }} />
-            <span style={{ fontSize: 11.5, color: "#B4AC9C" }}>ou informe seu nome</span>
-            <div style={{ flex: 1, height: 1, background: "#F0EBE0" }} />
-          </div>
-          <input placeholder="Como podemos te chamar?" value={name} onChange={(e) => setName(e.target.value)} style={inputStyle} />
+          <input placeholder="Como podemos te chamar? Ex: Maria, mãe do Théo" value={name} onChange={(e) => setName(e.target.value)} style={inputStyle} />
           <button disabled={!name.trim()} onClick={() => onLogin(name.trim())} style={{ ...primaryBtnStyle, width: "100%", marginTop: 14, opacity: name.trim() ? 1 : 0.5 }}>
             Entrar
           </button>
         </>
       ) : (
         <>
-          <p style={{ fontSize: 13.5, color: "#9C9384", margin: "0 0 18px" }}>Informe a senha de administrador para acessar o painel de moderação.</p>
-          <input type="password" placeholder="Senha de administrador" value={adminPassword} onChange={(e) => { setAdminPassword(e.target.value); setAdminError(""); }} style={inputStyle} />
-          {adminError && <div style={{ color: "#B5543F", fontSize: 13, marginBottom: 12, fontWeight: 600 }}>{adminError}</div>}
-          <button disabled={!adminPassword.trim()} onClick={handleAdminSubmit} style={{ ...primaryBtnStyle, width: "100%", marginTop: 14, opacity: adminPassword.trim() ? 1 : 0.5 }}>
-            Acessar Painel
+          <p style={{ fontSize: 13.5, color: "#9C9384", margin: "0 0 18px" }}>
+            Área do administrador. Informe seu e-mail e enviaremos um link de acesso para o painel de moderação.
+          </p>
+          <input type="email" placeholder="Seu e-mail de administrador" value={adminEmail} onChange={(e) => { setAdminEmail(e.target.value); setAdminMsg(""); }} style={inputStyle} />
+          {adminMsg && <div style={{ color: "#5C5648", fontSize: 13, marginBottom: 12, fontWeight: 600, lineHeight: 1.5 }}>{adminMsg}</div>}
+          <button disabled={!adminEmail.trim() || sending} onClick={handleAdminSubmit} style={{ ...primaryBtnStyle, width: "100%", marginTop: 14, opacity: adminEmail.trim() && !sending ? 1 : 0.5 }}>
+            {sending ? "Enviando…" : "Enviar link de acesso"}
           </button>
         </>
       )}
     </Modal>
   );
-
-  function SocialLoginButton({ label, color, name, setName, onLogin }) {
-    return (
-      <button
-        onClick={() => { const finalName = name.trim() || "Visitante"; if (!name.trim()) setName(finalName); onLogin(finalName); }}
-        style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, padding: "11px 14px", borderRadius: 12, border: "1.5px solid #F0EBE0", background: "#fff", cursor: "pointer", fontFamily: "'Poppins', sans-serif", fontWeight: 600, fontSize: 14, color: "#5C5648" }}
-      >
-        <span style={{ width: 8, height: 8, borderRadius: "50%", background: color }} />
-        {label}
-      </button>
-    );
-  }
 }
 
 /* ---------------- New Story Modal ---------------- */
@@ -935,6 +987,8 @@ function NewStoryModal({ onClose, onSubmit }) {
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState(null);
   const [photoLoading, setPhotoLoading] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [sending, setSending] = useState(false);
 
   const handlePhotoChange = async (e) => {
     const file = e.target.files?.[0];
@@ -950,7 +1004,7 @@ function NewStoryModal({ onClose, onSubmit }) {
     }
   };
 
-  const valid = babyName.trim() && weeks && weight.trim() && text.trim().length > 10;
+  const valid = babyName.trim() && weeks && weight.trim() && text.trim().length > 10 && consent && !sending;
 
   return (
     <Modal onClose={onClose} title="Contar minha história" icon={<MessageCircleHeart size={18} />} wide>
@@ -988,12 +1042,14 @@ function NewStoryModal({ onClose, onSubmit }) {
       <Field label="Seu relato">
         <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Conte com suas palavras como está essa jornada…" rows={6} style={{ ...inputStyle, resize: "vertical", fontFamily: "'Nunito', sans-serif" }} />
       </Field>
+      <ConsentCheckbox checked={consent} onChange={setConsent}
+        label="Autorizo a publicação da minha história (e da foto, se eu enviar) neste site, após a moderação. Sei que posso pedir a remoção a qualquer momento falando com o administrador no grupo." />
       <button
         disabled={!valid}
-        onClick={() => onSubmit({ babyName: babyName.trim(), weeks: Number(weeks), weight: weight.trim(), status, text: text.trim(), photo })}
+        onClick={async () => { setSending(true); const ok = await onSubmit({ babyName: babyName.trim(), weeks: Number(weeks), weight: weight.trim(), status, text: text.trim(), photo }); if (!ok) setSending(false); }}
         style={{ ...primaryBtnStyle, width: "100%", marginTop: 16, opacity: valid ? 1 : 0.5, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
       >
-        <Send size={15} /> Enviar para aprovação
+        <Send size={15} /> {sending ? "Enviando…" : "Enviar para aprovação"}
       </button>
     </Modal>
   );
@@ -1004,8 +1060,10 @@ function NewFaithModal({ onClose, onSubmit }) {
   const [verseText, setVerseText] = useState("");
   const [reference, setReference] = useState("");
   const [message, setMessage] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [sending, setSending] = useState(false);
 
-  const valid = verseText.trim().length > 5;
+  const valid = verseText.trim().length > 5 && consent && !sending;
 
   return (
     <Modal onClose={onClose} title="Deixar meu Momento de Fé" icon={<BookOpen size={18} />} wide>
@@ -1021,12 +1079,14 @@ function NewFaithModal({ onClose, onSubmit }) {
       <Field label="Por que esse versículo é especial pra você? (opcional)">
         <textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Conte um pouco sobre esse momento de fé…" rows={3} style={{ ...inputStyle, resize: "vertical", fontFamily: "'Nunito', sans-serif" }} />
       </Field>
+      <ConsentCheckbox checked={consent} onChange={setConsent}
+        label="Autorizo a publicação do meu momento de fé neste site, após a moderação." />
       <button
         disabled={!valid}
-        onClick={() => onSubmit({ verseText: verseText.trim(), reference: reference.trim(), message: message.trim() })}
+        onClick={async () => { setSending(true); const ok = await onSubmit({ verseText: verseText.trim(), reference: reference.trim(), message: message.trim() }); if (!ok) setSending(false); }}
         style={{ ...primaryBtnStyle, width: "100%", marginTop: 8, opacity: valid ? 1 : 0.5, background: PASTEL.lilac, color: PASTEL.lilacDark, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
       >
-        <Send size={15} /> Enviar para aprovação
+        <Send size={15} /> {sending ? "Enviando…" : "Enviar para aprovação"}
       </button>
     </Modal>
   );
@@ -1035,7 +1095,9 @@ function NewFaithModal({ onClose, onSubmit }) {
 /* ---------------- New Encouragement Modal ---------------- */
 function NewEncouragementModal({ onClose, onSubmit }) {
   const [phrase, setPhrase] = useState("");
-  const valid = phrase.trim().length > 5;
+  const [consent, setConsent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const valid = phrase.trim().length > 5 && consent && !sending;
 
   return (
     <Modal onClose={onClose} title="Deixar uma Palavra de Incentivo" icon={<Heart size={18} />}>
@@ -1046,19 +1108,21 @@ function NewEncouragementModal({ onClose, onSubmit }) {
         <textarea value={phrase} onChange={(e) => setPhrase(e.target.value)} placeholder="Ex: Cada grama é uma vitória..." rows={4} maxLength={180} style={{ ...inputStyle, resize: "vertical", fontFamily: "'Nunito', sans-serif" }} />
       </Field>
       <div style={{ fontSize: 11.5, color: "#B4AC9C", textAlign: "right", marginTop: -8, marginBottom: 12 }}>{phrase.length}/180</div>
+      <ConsentCheckbox checked={consent} onChange={setConsent}
+        label="Autorizo a publicação da minha frase neste site, após a moderação." />
       <button
         disabled={!valid}
-        onClick={() => onSubmit({ phrase: phrase.trim() })}
+        onClick={async () => { setSending(true); const ok = await onSubmit({ phrase: phrase.trim() }); if (!ok) setSending(false); }}
         style={{ ...primaryBtnStyle, width: "100%", marginTop: 4, opacity: valid ? 1 : 0.5, background: PASTEL.peach, color: PASTEL.peachDark, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
       >
-        <Send size={15} /> Enviar para aprovação
+        <Send size={15} /> {sending ? "Enviando…" : "Enviar para aprovação"}
       </button>
     </Modal>
   );
 }
 
 /* ---------------- Edit Story Modal ---------------- */
-function EditStoryModal({ story, onClose, onSaveText, onAddUpdate }) {
+function EditStoryModal({ story, onClose, onSave }) {
   const [tab, setTab] = useState("update");
   const [text, setText] = useState(story.text);
   const [status, setStatus] = useState(story.status);
@@ -1077,7 +1141,7 @@ function EditStoryModal({ story, onClose, onSaveText, onAddUpdate }) {
           <Field label={`Nova atualização (${todayStr})`}>
             <textarea rows={3} value={updateText} onChange={(e) => setUpdateText(e.target.value)} placeholder='Ex: "Hoje aceitou 5ml de leite!"' style={{ ...inputStyle, resize: "vertical", fontFamily: "'Nunito', sans-serif" }} />
           </Field>
-          <button disabled={!updateText.trim()} onClick={() => { onAddUpdate(story.id, updateText.trim(), todayStr); onClose(); }} style={{ ...primaryBtnStyle, width: "100%", marginTop: 10, opacity: updateText.trim() ? 1 : 0.5 }}>
+          <button disabled={!updateText.trim()} onClick={() => onSave({ text: story.text, status: story.status, updates: [{ date: todayStr, text: updateText.trim() }, ...(story.updates || [])] })} style={{ ...primaryBtnStyle, width: "100%", marginTop: 10, opacity: updateText.trim() ? 1 : 0.5 }}>
             Publicar atualização
           </button>
           {story.updates?.length > 0 && <UpdatesTimeline updates={story.updates} />}
@@ -1094,7 +1158,7 @@ function EditStoryModal({ story, onClose, onSaveText, onAddUpdate }) {
           <Field label="Relato">
             <textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} style={{ ...inputStyle, resize: "vertical", fontFamily: "'Nunito', sans-serif" }} />
           </Field>
-          <button onClick={() => onSaveText(story.id, text, status)} style={{ ...primaryBtnStyle, width: "100%", marginTop: 10 }}>
+          <button onClick={() => onSave({ text, status, updates: story.updates || [] })} style={{ ...primaryBtnStyle, width: "100%", marginTop: 10 }}>
             Salvar alterações
           </button>
         </>
@@ -1112,11 +1176,11 @@ function TabBtn({ active, children, onClick }) {
 }
 
 /* ---------------- Minhas Publicações ---------------- */
-function MyStuff({ stories, faith, encouragements, onEditStory }) {
+function MyStuff({ stories, faith, encouragements, approvedIds }) {
   return (
     <section style={{ maxWidth: 780, margin: "0 auto", padding: "40px 24px 70px" }}>
       <h2 className="font-display" style={{ fontSize: 22, fontWeight: 800, color: "#3A362E", marginBottom: 4 }}>Minhas Publicações</h2>
-      <p style={{ fontSize: 13.5, color: "#9C9384", marginBottom: 24 }}>Acompanhe tudo o que você compartilhou nas três áreas do site.</p>
+      <p style={{ fontSize: 13.5, color: "#9C9384", marginBottom: 24 }}>Acompanhe o que você enviou neste aparelho. Depois da aprovação, sua publicação aparece para todas as famílias. Para atualizar sua jornada ou pedir remoção, fale com o administrador no grupo. 💛</p>
 
       <SubSectionTitle>Depoimentos</SubSectionTitle>
       {stories.length === 0 ? (
@@ -1131,14 +1195,12 @@ function MyStuff({ stories, faith, encouragements, onEditStory }) {
                   <div style={{ fontSize: 12.5, color: "#9C9384" }}>{s.weeks} semanas · {s.weight}</div>
                 </div>
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  <StatusPill status={s.postStatus} />
+                  <StatusPill status={approvedIds.has(s.id) ? "aprovado" : "pendente"} />
                   <StatusBadge status={s.status} />
                 </div>
               </div>
               <p style={{ fontSize: 14, color: "#5C5648", lineHeight: 1.6, margin: "10px 0" }}>{s.text.slice(0, 180)}{s.text.length > 180 ? "…" : ""}</p>
-              <button onClick={() => onEditStory(s)} style={{ ...primaryBtnStyle, padding: "9px 16px", fontSize: 13, display: "flex", alignItems: "center", gap: 6 }}>
-                <Edit3 size={14} /> Atualizar Jornada
-              </button>
+
             </div>
           ))}
         </div>
@@ -1153,7 +1215,7 @@ function MyStuff({ stories, faith, encouragements, onEditStory }) {
             <div key={f.id} style={{ background: PASTEL.lilac + "55", border: `1px solid ${PASTEL.lilac}`, borderRadius: 16, padding: "16px 18px" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
                 <p style={{ margin: 0, fontSize: 14.5, fontStyle: "italic", color: "#3A362E", fontWeight: 600 }}>"{f.verseText}"</p>
-                <StatusPill status={f.postStatus} />
+                <StatusPill status={approvedIds.has(f.id) ? "aprovado" : "pendente"} />
               </div>
               {f.reference && <div style={{ fontSize: 12, color: PASTEL.lilacDark, fontWeight: 700, marginTop: 6 }}>— {f.reference}</div>}
             </div>
@@ -1169,7 +1231,7 @@ function MyStuff({ stories, faith, encouragements, onEditStory }) {
           {encouragements.map((e) => (
             <div key={e.id} style={{ background: PASTEL.peach, border: `1px solid ${PASTEL.peach}`, borderRadius: 14, padding: "14px 16px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
               <p style={{ margin: 0, fontSize: 13.5, color: PASTEL.peachDark, fontWeight: 600 }}>{e.phrase}</p>
-              <StatusPill status={e.postStatus} />
+              <StatusPill status={approvedIds.has(e.id) ? "aprovado" : "pendente"} />
             </div>
           ))}
         </div>
@@ -1194,7 +1256,7 @@ function StatusPill({ status }) {
 }
 
 /* ---------------- Painel de Moderação ---------------- */
-function AdminPanel({ stories, faith, encouragements, onModerateStory, onModerateFaith, onModerateEncouragement }) {
+function AdminPanel({ stories, faith, encouragements, approvedStories, onModerateStory, onModerateFaith, onModerateEncouragement, onEditStory }) {
   const total = stories.length + faith.length + encouragements.length;
   return (
     <section style={{ maxWidth: 780, margin: "0 auto", padding: "40px 24px 70px" }}>
@@ -1216,6 +1278,7 @@ function AdminPanel({ stories, faith, encouragements, onModerateStory, onModerat
                 </div>
                 <StatusBadge status={s.status} />
               </div>
+              {s.photo && <img src={s.photo} alt={`Foto de ${s.babyName}`} style={{ width: "100%", maxHeight: 260, objectFit: "cover", borderRadius: 12, marginBottom: 12 }} />}
               <p style={{ fontSize: 14, color: "#5C5648", lineHeight: 1.6, margin: "0 0 12px" }}>{s.text}</p>
               <ModerateButtons onApprove={() => onModerateStory(s.id, "aprovar")} onReject={() => onModerateStory(s.id, "recusar")} />
             </div>
@@ -1250,6 +1313,26 @@ function AdminPanel({ stories, faith, encouragements, onModerateStory, onModerat
           ))}
         </div>
       )}
+      <div style={{ marginTop: 36 }}>
+        <SubSectionTitle>Histórias publicadas (atualizar jornada)</SubSectionTitle>
+        {(!approvedStories || approvedStories.length === 0) ? (
+          <EmptyBox>Nenhuma história enviada pelo site foi publicada ainda.</EmptyBox>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {approvedStories.map((s) => (
+              <div key={s.id} style={{ background: "#fff", border: "1px solid #F0EBE0", borderRadius: 16, padding: "16px 18px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                <div>
+                  <div className="font-display" style={{ fontSize: 15, fontWeight: 700, color: "#3A362E" }}>{s.babyName}</div>
+                  <div style={{ fontSize: 12.5, color: "#9C9384" }}>{s.weeks} semanas · {s.weight} — por {s.authorName}</div>
+                </div>
+                <button onClick={() => onEditStory(s)} style={{ ...primaryBtnStyle, padding: "9px 16px", fontSize: 13, display: "flex", alignItems: "center", gap: 6 }}>
+                  <Edit3 size={14} /> Atualizar Jornada
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   );
 }
@@ -1278,7 +1361,7 @@ function Footer({ setView, user }) {
         </p>
       </div>
       <div style={{ textAlign: "center" }}>
-        <p style={{ fontSize: 13, color: "#B4AC9C", margin: "0 0 8px" }}>Feito com 💚 para famílias que atravessam a jornada da prematuridade.</p>
+        <p style={{ fontSize: 13, color: "#B4AC9C", margin: "0 0 8px" }}>Feito com 💚 para famílias que atravessam a jornada da prematuridade. Histórias são publicadas só com autorização de quem enviou e após moderação; para pedir remoção, fale com o administrador no grupo.</p>
         {user?.isAdmin && (
           <button onClick={() => setView("admin")} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 11.5, color: "#D6D0C2", textDecoration: "underline" }}>
             Painel administrativo

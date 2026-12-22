@@ -27,6 +27,20 @@ A mesma abordagem pode ser aplicada na criação de:
 - Aplicações para nichos específicos
 - Interfaces responsivas para projetos institucionais
 
+## 💚 Histórias compartilhadas (Supabase)
+
+Histórias, momentos de fé e palavras de incentivo enviados pelo site vão para
+o projeto Supabase `pais-de-prematuro` como **pendentes** e só aparecem para
+todas as famílias depois da aprovação do administrador no painel do site
+(Entrar > Administrador > link de acesso por e-mail). O esquema do banco e as
+políticas de segurança (RLS) estão em `supabase/schema.sql`: visitante só lê
+aprovados e só envia pendentes com consentimento; só o e-mail do administrador
+aprova, edita ou apaga. As histórias de exemplo (seed) continuam no código.
+
+Publicação no GitHub Pages: o site publicado é o build na pasta `docs/`
+(branch `main`). Depois de mudar o código, rode `npm run build`, copie `dist/`
+para `docs/` e commite.
+
 ## 🚀 Desenvolvimento
 
 ```bash
