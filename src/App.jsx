@@ -3,7 +3,7 @@ import {
   Heart, MessageCircleHeart, LogIn, Plus, Edit3, Check, X, Filter,
   Moon, HomeIcon, ActivitySquare, Baby, Weight, Calendar, ShieldCheck,
   ChevronDown, ChevronUp, Sparkles, LogOut, Send, Loader2, BookHeart,
-  BookOpen, Quote, ChevronLeft, ChevronRight, Info, HandHeart, AlertCircle
+  BookOpen, Quote, ChevronLeft, ChevronRight, Info, HandHeart, AlertCircle, Music, Search, ListChecks, HelpCircle
 } from "lucide-react";
 import { supabase, ADMIN_EMAIL } from "./lib/supabase.js";
 
@@ -20,6 +20,8 @@ const PASTEL = {
   lilacDark: "#6B4E96",
   peach: "#FFE6D6",
   peachDark: "#B5703F",
+  rose: "#F9DCE5",
+  roseDark: "#A14E6B",
 };
 
 const STORIES_PER_PAGE = 5;
@@ -124,12 +126,51 @@ const GLOSSARY = [
   { term: "Sonda", desc: "Um tubinho fino que vai do nariz (ou boca) até o estômago, usado para alimentar o bebê enquanto ele ainda não sabe mamar sozinho." },
   { term: "Surfactante", desc: "Uma substância que ajuda os pulmõezinhos do bebê a se manterem abertos e funcionando bem, muitas vezes dada logo após o nascimento." },
   { term: "Idade Gestacional Corrigida", desc: "A idade do bebê calculada a partir da data prevista do parto, não da data real de nascimento — é assim que os médicos acompanham o desenvolvimento dele." },
+  { term: "Apneia", desc: "Uma pausa curta na respiração, comum em prematuros. Os aparelhos avisam a equipe, que estimula o bebê a voltar a respirar. Com o tempo e a maturidade, as apneias vão diminuindo." },
+  { term: "Saturação", desc: "É a porcentagem de oxigênio no sangue, medida por aquele sensorzinho no pé ou na mão. Os apitos do monitor muitas vezes são só o sensor se mexendo — a equipe sabe diferenciar." },
+  { term: "Cafeína", desc: "Um medicamento usado para ajudar o cérebro do prematuro a lembrar de respirar, diminuindo as apneias. Perto da alta, a equipe costuma suspender e observar alguns dias." },
+  { term: "Incubadora", desc: "A 'casinha' transparente que mantém o bebê aquecido e protegido enquanto ele ainda não consegue manter a própria temperatura." },
+  { term: "Fototerapia (banho de luz)", desc: "Uma luz azul usada para tratar a icterícia (quando o bebê fica amarelinho). É comum e indolor; o bebê usa uma proteção nos olhinhos." },
+  { term: "Dieta (os ml de leite)", desc: "A quantidade de leite por mamada. Começa com pouquinhos ml e aumenta aos poucos conforme o bebê tolera. Perder um pouco de peso no começo é esperado." },
+  { term: "Semi-intensiva", desc: "Uma etapa entre a UTI e a alta: o bebê já está mais estável, mas ainda precisa de acompanhamento próximo enquanto aprende a mamar e ganhar peso." },
+  { term: "Boletim médico", desc: "O momento do dia em que a equipe passa as informações do bebê para a família. Anote suas dúvidas antes para não esquecer na hora." },
 ];
 
 const CARE_TIPS = [
   { title: "Método Canguru", desc: "O contato pele a pele fortalece o vínculo, ajuda a regular a temperatura e o batimento cardíaco do bebê, e favorece o ganho de peso." },
   { title: "Lavagem das mãos", desc: "A higienização correta das mãos antes de tocar no bebê é uma das formas mais simples e eficazes de protegê-lo de infecções." },
   { title: "Ordenha de leite materno", desc: "Mesmo que o bebê ainda não mame no peito, a ordenha regular ajuda a manter e estimular a produção de leite para quando ele estiver pronto." },
+  { title: "Sua voz importa", desc: "Conversar, cantar baixinho e ler para o bebê ajuda no vínculo e no desenvolvimento. Ele conhece a sua voz desde a barriga." },
+  { title: "Diário da jornada", desc: "Anote peso, ml de leite, conquistas e dúvidas do dia. Nos dias difíceis, reler o caminho já percorrido ajuda a enxergar o progresso." },
+  { title: "Descanse também", desc: "Você não precisa estar presente em todos os minutos para ser um bom pai ou uma boa mãe. Dormir, comer e aceitar ajuda faz parte do cuidado." },
+];
+
+const TEAM_QUESTIONS = [
+  "Como ele passou a noite? Teve apneias ou quedas de saturação?",
+  "Qual é o peso de hoje e quanto ele ganhou ou perdeu?",
+  "Quanto de leite ele está recebendo e como está tolerando?",
+  "Ele ainda precisa de ajuda para respirar? Qual é o próximo passo?",
+  "Posso fazer canguru hoje? Por quanto tempo?",
+  "Quais exames foram feitos e o que os resultados mostraram?",
+  "O que falta para a próxima etapa (semi-intensiva, berço, alta)?",
+  "Tem algo que eu possa fazer hoje para ajudar?",
+];
+
+const JOURNEY_STEPS = [
+  { title: "Chegada e estabilização", desc: "Os primeiros dias são de adaptação: aparelhos, exames e muita informação nova. Respire — você vai aprendendo um dia de cada vez." },
+  { title: "Ganhar peso e crescer", desc: "Com o leite aumentando aos poucos, cada grama vira comemoração. Oscilações de um dia para o outro são normais." },
+  { title: "Aprender a mamar", desc: "Perto da idade em que estaria nascendo, o bebê começa a treinar a sucção no peito ou na mamadeira, até tirar a sonda." },
+  { title: "Berço e observação", desc: "Sem sonda e sem ajuda para respirar, o bebê vai para o berço e fica alguns dias em observação, ganhando peso." },
+  { title: "A tão sonhada alta", desc: "Com peso, alimentação e respiração estáveis, chega o dia de ir para casa — com consultas de acompanhamento marcadas." },
+];
+
+const DISCHARGE_CHECKLIST = [
+  "Perguntar sobre consultas de retorno e vacinas",
+  "Entender como preparar o leite e os horários das mamadas",
+  "Saber os sinais de alerta para procurar atendimento",
+  "Ter o contato do hospital ou da equipe para dúvidas",
+  "Preparar o cantinho do bebê em casa (berço seguro, sem travesseiros soltos)",
+  "Organizar quem pode ajudar nas primeiras semanas",
 ];
 
 const storage = {
@@ -154,6 +195,11 @@ const mapFaith = (r) => ({
   id: r.id, verseText: r.verse_text, reference: r.reference, message: r.message,
   authorName: r.author_name, postStatus: r.post_status, createdAt: r.created_at,
   fromDb: true,
+});
+const mapMusic = (r) => ({
+  id: r.id, songTitle: r.song_title, artist: r.artist, excerpt: r.excerpt,
+  message: r.message, authorName: r.author_name, postStatus: r.post_status,
+  createdAt: r.created_at, fromDb: true,
 });
 const mapEncouragement = (r) => ({
   id: r.id, phrase: r.phrase, authorName: r.author_name,
@@ -195,10 +241,12 @@ export default function App() {
   const [stories, setStories] = useState(SEED_STORIES);
   const [faithMoments, setFaithMoments] = useState(SEED_FAITH);
   const [encouragements, setEncouragements] = useState(SEED_ENCOURAGEMENT);
-  const [pending, setPending] = useState({ stories: [], faith: [], encouragements: [] });
+  const [musicMoments, setMusicMoments] = useState([]);
+  const [pending, setPending] = useState({ stories: [], faith: [], encouragements: [], music: [] });
   const [mySubmissions, setMySubmissions] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("my-submissions") || '{"stories":[],"faith":[],"encouragements":[]}'); }
-    catch { return { stories: [], faith: [], encouragements: [] }; }
+    const empty = { stories: [], faith: [], encouragements: [], music: [] };
+    try { return { ...empty, ...JSON.parse(localStorage.getItem("my-submissions") || "{}") }; }
+    catch { return empty; }
   });
   const [loading, setLoading] = useState(true);
 
@@ -215,6 +263,7 @@ export default function App() {
   const [showNewStory, setShowNewStory] = useState(false);
   const [showNewFaith, setShowNewFaith] = useState(false);
   const [showNewEncouragement, setShowNewEncouragement] = useState(false);
+  const [showNewMusic, setShowNewMusic] = useState(false);
   const [expanded, setExpanded] = useState({});
   const [editingStory, setEditingStory] = useState(null);
   const [toast, setToast] = useState(null);
@@ -227,14 +276,16 @@ export default function App() {
   const loadApproved = useCallback(async () => {
     if (!supabase) { setLoading(false); return; }
     try {
-      const [st, fa, en] = await Promise.all([
+      const [st, fa, en, mu] = await Promise.all([
         supabase.from("stories").select("*").eq("post_status", "aprovado").order("created_at", { ascending: false }),
         supabase.from("faith_moments").select("*").eq("post_status", "aprovado").order("created_at", { ascending: false }),
         supabase.from("encouragements").select("*").eq("post_status", "aprovado").order("created_at", { ascending: false }),
+        supabase.from("music_moments").select("*").eq("post_status", "aprovado").order("created_at", { ascending: false }),
       ]);
       if (!st.error) setStories([...(st.data || []).map(mapStory), ...SEED_STORIES]);
       if (!fa.error) setFaithMoments([...(fa.data || []).map(mapFaith), ...SEED_FAITH]);
       if (!en.error) setEncouragements([...(en.data || []).map(mapEncouragement), ...SEED_ENCOURAGEMENT]);
+      if (!mu.error) setMusicMoments((mu.data || []).map(mapMusic));
     } catch (err) {
       console.error(err);
     } finally {
@@ -244,15 +295,17 @@ export default function App() {
 
   const loadPending = useCallback(async () => {
     if (!supabase) return;
-    const [st, fa, en] = await Promise.all([
+    const [st, fa, en, mu] = await Promise.all([
       supabase.from("stories").select("*").eq("post_status", "pendente").order("created_at", { ascending: true }),
       supabase.from("faith_moments").select("*").eq("post_status", "pendente").order("created_at", { ascending: true }),
       supabase.from("encouragements").select("*").eq("post_status", "pendente").order("created_at", { ascending: true }),
+      supabase.from("music_moments").select("*").eq("post_status", "pendente").order("created_at", { ascending: true }),
     ]);
     setPending({
       stories: (st.data || []).map(mapStory),
       faith: (fa.data || []).map(mapFaith),
       encouragements: (en.data || []).map(mapEncouragement),
+      music: (mu.data || []).map(mapMusic),
     });
   }, []);
 
@@ -352,6 +405,19 @@ export default function App() {
     return true;
   };
 
+  const handleNewMusic = async (data) => {
+    const row = await submitToDb("music_moments", {
+      song_title: data.songTitle, artist: data.artist || null,
+      excerpt: data.excerpt, message: data.message || null,
+      author_name: user.name, post_status: "pendente", consent: true,
+    });
+    if (!row) return false;
+    rememberSubmission("music", mapMusic(row));
+    setShowNewMusic(false);
+    showToast("Sua música foi enviada para aprovação. 🎵");
+    return true;
+  };
+
   const moderate = async (table, id, decision, okMsg, removeMsg) => {
     if (!supabase) return;
     const { error } = decision === "aprovar"
@@ -364,6 +430,7 @@ export default function App() {
   const handleModerateStory = (id, decision) => moderate("stories", id, decision, "Depoimento aprovado e publicado. 💚", "Depoimento removido.");
   const handleModerateFaith = (id, decision) => moderate("faith_moments", id, decision, "Momento de fé aprovado e publicado. 🙏", "Momento de fé removido.");
   const handleModerateEncouragement = (id, decision) => moderate("encouragements", id, decision, "Frase aprovada e publicada. 💛", "Frase removida.");
+  const handleModerateMusic = (id, decision) => moderate("music_moments", id, decision, "Música aprovada e publicada. 🎵", "Música removida.");
 
   // Edição/atualização de jornada: só o administrador, direto no banco.
   const handleAdminSaveStory = async (story, { text, status, updates }) => {
@@ -388,8 +455,9 @@ export default function App() {
 
   const approvedFaith = useMemo(() => faithMoments.filter((f) => f.postStatus === "aprovado"), [faithMoments]);
   const approvedEncouragements = useMemo(() => encouragements.filter((e) => e.postStatus === "aprovado"), [encouragements]);
+  const approvedMusic = useMemo(() => musicMoments.filter((m) => m.postStatus === "aprovado"), [musicMoments]);
 
-  const pendingCount = pending.stories.length + pending.faith.length + pending.encouragements.length;
+  const pendingCount = pending.stories.length + pending.faith.length + pending.encouragements.length + pending.music.length;
 
   const scrollToTabs = (tab) => {
     setActiveTab(tab);
@@ -452,6 +520,12 @@ export default function App() {
               onNew={() => (user ? setShowNewEncouragement(true) : setShowLogin(true))}
             />
           )}
+          {activeTab === "musicas" && (
+            <MusicTab
+              items={approvedMusic}
+              onNew={() => (user ? setShowNewMusic(true) : setShowLogin(true))}
+            />
+          )}
           {activeTab === "guia" && <GuideTab />}
         </>
       )}
@@ -459,11 +533,12 @@ export default function App() {
       {view === "myStories" && user && (
         <MyStuff
           stories={mySubmissions.stories} faith={mySubmissions.faith}
-          encouragements={mySubmissions.encouragements}
+          encouragements={mySubmissions.encouragements} music={mySubmissions.music}
           approvedIds={new Set([
             ...stories.map((x) => x.id),
             ...faithMoments.map((x) => x.id),
             ...encouragements.map((x) => x.id),
+            ...musicMoments.map((x) => x.id),
           ])}
         />
       )}
@@ -473,10 +548,12 @@ export default function App() {
           stories={pending.stories}
           faith={pending.faith}
           encouragements={pending.encouragements}
+          music={pending.music}
           approvedStories={stories.filter((x) => x.fromDb)}
           onModerateStory={handleModerateStory}
           onModerateFaith={handleModerateFaith}
           onModerateEncouragement={handleModerateEncouragement}
+          onModerateMusic={handleModerateMusic}
           onEditStory={(story) => setEditingStory(story)}
         />
       )}
@@ -494,6 +571,7 @@ export default function App() {
       {showNewStory && <NewStoryModal onClose={() => setShowNewStory(false)} onSubmit={handleNewStory} />}
       {showNewFaith && <NewFaithModal onClose={() => setShowNewFaith(false)} onSubmit={handleNewFaith} />}
       {showNewEncouragement && <NewEncouragementModal onClose={() => setShowNewEncouragement(false)} onSubmit={handleNewEncouragement} />}
+      {showNewMusic && <NewMusicModal onClose={() => setShowNewMusic(false)} onSubmit={handleNewMusic} />}
       {editingStory && (
         <EditStoryModal story={editingStory} onClose={() => setEditingStory(null)} onSave={(data) => handleAdminSaveStory(editingStory, data)} />
       )}
@@ -676,6 +754,7 @@ function TabsNav({ activeTab, setActiveTab }) {
     { id: "depoimentos", label: "Depoimentos", icon: BookHeart, color: PASTEL.blue, dark: PASTEL.blueDark },
     { id: "fe", label: "Momento de Fé", icon: BookOpen, color: PASTEL.lilac, dark: PASTEL.lilacDark },
     { id: "incentivo", label: "Palavras de Incentivo", icon: Heart, color: PASTEL.peach, dark: PASTEL.peachDark },
+    { id: "musicas", label: "Músicas que Sustentam", icon: Music, color: PASTEL.rose, dark: PASTEL.roseDark },
     { id: "guia", label: "Guia da UTI", icon: Info, color: PASTEL.blue, dark: PASTEL.blueDark },
   ];
   return (
@@ -895,8 +974,63 @@ function EncouragementTab({ items, onNew }) {
   );
 }
 
+/* ---------------- Aba: Músicas que Sustentam ---------------- */
+function MusicTab({ items, onNew }) {
+  return (
+    <section style={{ maxWidth: 780, margin: "0 auto", padding: "24px 24px 70px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 18 }}>
+        <div>
+          <h2 className="font-display" style={{ fontSize: 19, fontWeight: 800, color: "#3A362E", margin: "0 0 4px" }}>Músicas que Sustentam 🎵</h2>
+          <p style={{ fontSize: 13, color: "#9C9384", margin: 0 }}>O trecho da música que cada família se apegou nos dias de UTI — para tocar o coração de quem está chegando agora.</p>
+        </div>
+        <button
+          onClick={onNew}
+          style={{ fontFamily: "'Poppins', sans-serif", fontWeight: 700, fontSize: 13, color: PASTEL.roseDark, background: PASTEL.rose, border: "none", padding: "10px 16px", borderRadius: 999, cursor: "pointer", display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}
+        >
+          <Plus size={14} /> Deixar minha música
+        </button>
+      </div>
+
+      {items.length === 0 ? (
+        <div style={{ textAlign: "center", color: "#9C9384", padding: "40px 20px", fontSize: 14.5, background: "#fff", borderRadius: 16, border: "1px dashed #F0EBE0" }}>
+          Ainda não há músicas aprovadas aqui. Qual foi o trecho que te sustentou? Seja a primeira pessoa a deixar o seu. 🎵
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {items.map((m) => (
+            <article key={m.id} className="floatIn" style={{ background: PASTEL.rose + "55", border: `1px solid ${PASTEL.rose}`, borderRadius: 18, padding: "20px 22px" }}>
+              <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
+                <div style={{ width: 34, height: 34, borderRadius: 10, background: PASTEL.rose, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <Music size={16} color={PASTEL.roseDark} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <p style={{ margin: "0 0 6px", fontSize: 15.5, fontStyle: "italic", color: "#3A362E", lineHeight: 1.6, fontWeight: 600 }}>
+                    "{m.excerpt}"
+                  </p>
+                  <div className="font-display" style={{ fontSize: 12.5, fontWeight: 700, color: PASTEL.roseDark, marginBottom: 10 }}>
+                    🎵 {m.songTitle}{m.artist ? ` — ${m.artist}` : ""}
+                  </div>
+                  {m.message && (
+                    <p style={{ margin: "8px 0 0", fontSize: 13.5, color: "#5C5648", lineHeight: 1.6, borderTop: `1px dashed ${PASTEL.rose}`, paddingTop: 10 }}>
+                      {m.message}
+                    </p>
+                  )}
+                  <div style={{ fontSize: 12, color: "#9C9384", marginTop: 10 }}>— {m.authorName}</div>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 /* ---------------- Aba: Guia da UTI & Informações Úteis ---------------- */
 function GuideTab() {
+  const [search, setSearch] = useState("");
+  const glossary = GLOSSARY.filter((g) =>
+    (g.term + " " + g.desc).toLowerCase().includes(search.trim().toLowerCase()));
   return (
     <section style={{ maxWidth: 780, margin: "0 auto", padding: "24px 24px 70px" }}>
       <div style={{ marginBottom: 22 }}>
@@ -905,8 +1039,16 @@ function GuideTab() {
       </div>
 
       <SubSectionTitle>Mini-Glossário</SubSectionTitle>
+      <div style={{ position: "relative", marginBottom: 14 }}>
+        <Search size={15} color="#B4AC9C" style={{ position: "absolute", left: 12, top: 12 }} />
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar um termo… ex: apneia, CPAP, saturação"
+          style={{ ...inputStyle, marginBottom: 0, paddingLeft: 36 }} />
+      </div>
+      {glossary.length === 0 && (
+        <div style={{ color: "#9C9384", fontSize: 13.5, marginBottom: 30 }}>Nenhum termo encontrado para "{search}". Pergunte à equipe — nenhuma dúvida é boba. 💛</div>
+      )}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 14, marginBottom: 30 }}>
-        {GLOSSARY.map((g) => (
+        {glossary.map((g) => (
           <div key={g.term} style={{ background: PASTEL.blue + "40", border: `1px solid ${PASTEL.blue}`, borderRadius: 16, padding: "16px 18px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
               <Info size={15} color={PASTEL.blueDark} />
@@ -917,8 +1059,35 @@ function GuideTab() {
         ))}
       </div>
 
+      <SubSectionTitle>Um dia de cada vez: as etapas</SubSectionTitle>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 30 }}>
+        {JOURNEY_STEPS.map((step, i) => (
+          <div key={step.title} style={{ display: "flex", gap: 12, background: "#fff", border: "1px solid #F0EBE0", borderRadius: 16, padding: "14px 18px" }}>
+            <div className="font-display" style={{ width: 28, height: 28, borderRadius: 999, background: PASTEL.mint, color: PASTEL.mintDark, fontWeight: 800, fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{i + 1}</div>
+            <div>
+              <div className="font-display" style={{ fontSize: 14, fontWeight: 700, color: "#3A362E", marginBottom: 2 }}>{step.title}</div>
+              <p style={{ margin: 0, fontSize: 13.5, color: "#5C5648", lineHeight: 1.55 }}>{step.desc}</p>
+            </div>
+          </div>
+        ))}
+        <p style={{ fontSize: 12.5, color: "#9C9384", margin: 0 }}>Cada bebê tem seu ritmo: as etapas podem mudar de ordem ou levar mais tempo. A equipe do seu bebê é quem conhece o caminho dele.</p>
+      </div>
+
+      <SubSectionTitle>Perguntas para fazer à equipe</SubSectionTitle>
+      <div style={{ background: PASTEL.lilac + "40", border: `1px solid ${PASTEL.lilac}`, borderRadius: 16, padding: "16px 18px", marginBottom: 30 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+          <HelpCircle size={15} color={PASTEL.lilacDark} />
+          <span style={{ fontSize: 13, color: PASTEL.lilacDark, fontWeight: 700 }}>Leve anotado para o boletim do dia:</span>
+        </div>
+        <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 6 }}>
+          {TEAM_QUESTIONS.map((q) => (
+            <li key={q} style={{ fontSize: 13.5, color: "#5C5648", lineHeight: 1.5 }}>{q}</li>
+          ))}
+        </ul>
+      </div>
+
       <SubSectionTitle>Pilares de Cuidado</SubSectionTitle>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 14 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 14, marginBottom: 30 }}>
         {CARE_TIPS.map((c) => (
           <div key={c.title} style={{ background: PASTEL.mint + "40", border: `1px solid ${PASTEL.mint}`, borderRadius: 16, padding: "16px 18px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
@@ -928,6 +1097,35 @@ function GuideTab() {
             <p style={{ margin: 0, fontSize: 13.5, color: "#5C5648", lineHeight: 1.55 }}>{c.desc}</p>
           </div>
         ))}
+      </div>
+
+      <SubSectionTitle>Preparando a alta</SubSectionTitle>
+      <div style={{ background: "#fff", border: "1px solid #F0EBE0", borderRadius: 16, padding: "16px 18px", marginBottom: 30 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+          <ListChecks size={15} color={PASTEL.mintDark} />
+          <span style={{ fontSize: 13, color: PASTEL.mintDark, fontWeight: 700 }}>Checklist para conversar com a equipe:</span>
+        </div>
+        <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 6 }}>
+          {DISCHARGE_CHECKLIST.map((item) => (
+            <li key={item} style={{ fontSize: 13.5, color: "#5C5648", lineHeight: 1.5 }}>{item}</li>
+          ))}
+        </ul>
+      </div>
+
+      <SubSectionTitle>Direitos e apoio</SubSectionTitle>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 14 }}>
+        <div style={{ background: PASTEL.peach + "40", border: `1px solid ${PASTEL.peach}`, borderRadius: 16, padding: "16px 18px" }}>
+          <div className="font-display" style={{ fontSize: 14, fontWeight: 700, color: PASTEL.peachDark, marginBottom: 6 }}>Acompanhante</div>
+          <p style={{ margin: 0, fontSize: 13.5, color: "#5C5648", lineHeight: 1.55 }}>Criança internada tem direito a acompanhante em tempo integral. Pergunte no hospital como funciona a permanência dos pais na UTI neonatal.</p>
+        </div>
+        <div style={{ background: PASTEL.peach + "40", border: `1px solid ${PASTEL.peach}`, borderRadius: 16, padding: "16px 18px" }}>
+          <div className="font-display" style={{ fontSize: 14, fontWeight: 700, color: PASTEL.peachDark, marginBottom: 6 }}>Licenças e trabalho</div>
+          <p style={{ margin: 0, fontSize: 13.5, color: "#5C5648", lineHeight: 1.55 }}>Em caso de prematuridade e internação longa, pode haver regras especiais para a licença-maternidade. Converse com o serviço social do hospital e com o RH do seu trabalho.</p>
+        </div>
+        <div style={{ background: PASTEL.peach + "40", border: `1px solid ${PASTEL.peach}`, borderRadius: 16, padding: "16px 18px" }}>
+          <div className="font-display" style={{ fontSize: 14, fontWeight: 700, color: PASTEL.peachDark, marginBottom: 6 }}>Apoio emocional</div>
+          <p style={{ margin: 0, fontSize: 13.5, color: "#5C5648", lineHeight: 1.55 }}>Muitos hospitais têm psicologia para as famílias da UTI. Pedir ajuda não é fraqueza — é cuidado com você e com o seu bebê.</p>
+        </div>
       </div>
     </section>
   );
@@ -1124,6 +1322,50 @@ function NewEncouragementModal({ onClose, onSubmit }) {
   );
 }
 
+/* ---------------- New Music Modal ---------------- */
+function NewMusicModal({ onClose, onSubmit }) {
+  const [songTitle, setSongTitle] = useState("");
+  const [artist, setArtist] = useState("");
+  const [excerpt, setExcerpt] = useState("");
+  const [message, setMessage] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [sending, setSending] = useState(false);
+
+  const valid = songTitle.trim() && excerpt.trim().length > 3 && consent && !sending;
+
+  return (
+    <Modal onClose={onClose} title="Deixar minha música" icon={<Music size={18} />} wide>
+      <p style={{ fontSize: 13.5, color: "#9C9384", margin: "0 0 16px" }}>
+        Qual trecho de música te sustentou nos dias de UTI? Deixe só o trechinho que mais te pegou — ele pode abraçar outra família hoje. Passa por aprovação antes de aparecer. 🎵
+      </p>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 0 }}>
+        <Field label="Nome da música">
+          <input value={songTitle} onChange={(e) => setSongTitle(e.target.value)} placeholder="Ex: nome da canção" style={inputStyle} maxLength={120} />
+        </Field>
+        <Field label="Artista (opcional)">
+          <input value={artist} onChange={(e) => setArtist(e.target.value)} placeholder="Quem canta?" style={inputStyle} maxLength={120} />
+        </Field>
+      </div>
+      <Field label="O trecho que te pegou">
+        <textarea value={excerpt} onChange={(e) => setExcerpt(e.target.value)} placeholder="Escreva só o trechinho mais marcante…" rows={3} maxLength={280} style={{ ...inputStyle, resize: "vertical", fontFamily: "'Nunito', sans-serif" }} />
+      </Field>
+      <div style={{ fontSize: 11.5, color: "#B4AC9C", textAlign: "right", marginTop: -8, marginBottom: 12 }}>{excerpt.length}/280</div>
+      <Field label="Por que essa música te marcou? (opcional)">
+        <textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Conte em que momento ela te abraçou…" rows={3} maxLength={1000} style={{ ...inputStyle, resize: "vertical", fontFamily: "'Nunito', sans-serif" }} />
+      </Field>
+      <ConsentCheckbox checked={consent} onChange={setConsent}
+        label="Autorizo a publicação da minha música e do meu relato neste site, após a moderação." />
+      <button
+        disabled={!valid}
+        onClick={async () => { setSending(true); const ok = await onSubmit({ songTitle: songTitle.trim(), artist: artist.trim(), excerpt: excerpt.trim(), message: message.trim() }); if (!ok) setSending(false); }}
+        style={{ ...primaryBtnStyle, width: "100%", marginTop: 8, opacity: valid ? 1 : 0.5, background: PASTEL.rose, color: PASTEL.roseDark, display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
+      >
+        <Send size={15} /> {sending ? "Enviando…" : "Enviar para aprovação"}
+      </button>
+    </Modal>
+  );
+}
+
 /* ---------------- Edit Story Modal ---------------- */
 function EditStoryModal({ story, onClose, onSave }) {
   const [tab, setTab] = useState("update");
@@ -1179,7 +1421,7 @@ function TabBtn({ active, children, onClick }) {
 }
 
 /* ---------------- Minhas Publicações ---------------- */
-function MyStuff({ stories, faith, encouragements, approvedIds }) {
+function MyStuff({ stories, faith, encouragements, music, approvedIds }) {
   return (
     <section style={{ maxWidth: 780, margin: "0 auto", padding: "40px 24px 70px" }}>
       <h2 className="font-display" style={{ fontSize: 22, fontWeight: 800, color: "#3A362E", marginBottom: 4 }}>Minhas Publicações</h2>
@@ -1226,6 +1468,23 @@ function MyStuff({ stories, faith, encouragements, approvedIds }) {
         </div>
       )}
 
+      <SubSectionTitle>Músicas que Sustentam</SubSectionTitle>
+      {(!music || music.length === 0) ? (
+        <EmptyBox>Você ainda não deixou nenhuma música. 🎵</EmptyBox>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 14, marginBottom: 30 }}>
+          {music.map((m) => (
+            <div key={m.id} style={{ background: PASTEL.rose + "55", border: `1px solid ${PASTEL.rose}`, borderRadius: 16, padding: "16px 18px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+                <p style={{ margin: 0, fontSize: 14.5, fontStyle: "italic", color: "#3A362E", fontWeight: 600 }}>"{m.excerpt}"</p>
+                <StatusPill status={approvedIds.has(m.id) ? "aprovado" : "pendente"} />
+              </div>
+              <div style={{ fontSize: 12, color: PASTEL.roseDark, fontWeight: 700, marginTop: 6 }}>🎵 {m.songTitle}{m.artist ? ` — ${m.artist}` : ""}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
       <SubSectionTitle>Palavras de Incentivo</SubSectionTitle>
       {encouragements.length === 0 ? (
         <EmptyBox>Você ainda não deixou nenhuma frase. 💛</EmptyBox>
@@ -1259,8 +1518,8 @@ function StatusPill({ status }) {
 }
 
 /* ---------------- Painel de Moderação ---------------- */
-function AdminPanel({ stories, faith, encouragements, approvedStories, onModerateStory, onModerateFaith, onModerateEncouragement, onEditStory }) {
-  const total = stories.length + faith.length + encouragements.length;
+function AdminPanel({ stories, faith, encouragements, music, approvedStories, onModerateStory, onModerateFaith, onModerateEncouragement, onModerateMusic, onEditStory }) {
+  const total = stories.length + faith.length + encouragements.length + (music?.length || 0);
   return (
     <section style={{ maxWidth: 780, margin: "0 auto", padding: "40px 24px 70px" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
@@ -1316,6 +1575,22 @@ function AdminPanel({ stories, faith, encouragements, approvedStories, onModerat
           ))}
         </div>
       )}
+      <div style={{ marginTop: 30 }}>
+        <SubSectionTitle>Músicas pendentes</SubSectionTitle>
+        {(!music || music.length === 0) ? <EmptyBox>Nenhuma música pendente. 🎉</EmptyBox> : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            {music.map((m) => (
+              <div key={m.id} style={{ background: "#fff", border: "1px solid #F0EBE0", borderRadius: 16, padding: "18px 20px" }}>
+                <p style={{ margin: "0 0 4px", fontSize: 15, fontStyle: "italic", color: "#3A362E", fontWeight: 600 }}>"{m.excerpt}"</p>
+                <div style={{ fontSize: 12.5, color: PASTEL.roseDark, fontWeight: 700, marginBottom: 6 }}>🎵 {m.songTitle}{m.artist ? ` — ${m.artist}` : ""}</div>
+                {m.message && <p style={{ fontSize: 13.5, color: "#5C5648", margin: "6px 0 10px" }}>{m.message}</p>}
+                <div style={{ fontSize: 12, color: "#9C9384", marginBottom: 12 }}>por {m.authorName}</div>
+                <ModerateButtons onApprove={() => onModerateMusic(m.id, "aprovar")} onReject={() => onModerateMusic(m.id, "recusar")} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
       <div style={{ marginTop: 36 }}>
         <SubSectionTitle>Histórias publicadas (atualizar jornada)</SubSectionTitle>
         {(!approvedStories || approvedStories.length === 0) ? (

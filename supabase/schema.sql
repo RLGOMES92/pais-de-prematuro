@@ -85,3 +85,32 @@ grant select, insert on public.stories, public.faith_moments, public.encourageme
   to anon, authenticated;
 grant update, delete on public.stories, public.faith_moments, public.encouragements
   to authenticated;
+
+-- Músicas que sustentam: trecho curto da música que marcou a família
+create table if not exists public.music_moments (
+  id uuid primary key default gen_random_uuid(),
+  song_title text not null check (char_length(song_title) between 1 and 120),
+  artist text check (artist is null or char_length(artist) <= 120),
+  excerpt text not null check (char_length(excerpt) between 1 and 280),
+  message text check (message is null or char_length(message) <= 1000),
+  author_name text not null check (char_length(author_name) between 1 and 80),
+  post_status text not null default 'pendente'
+    check (post_status in ('pendente', 'aprovado')),
+  consent boolean not null check (consent = true),
+  created_at timestamptz not null default now()
+);
+
+alter table public.music_moments enable row level security;
+
+create policy "leitura publica aprovados" on public.music_moments
+  for select to anon, authenticated using (post_status = 'aprovado');
+create policy "envio publico pendente" on public.music_moments
+  for insert to anon, authenticated
+  with check (post_status = 'pendente' and consent = true);
+create policy "admin total" on public.music_moments
+  for all to authenticated
+  using ((auth.jwt() ->> 'email') = 'rlgomes92@gmail.com')
+  with check ((auth.jwt() ->> 'email') = 'rlgomes92@gmail.com');
+
+grant select, insert on public.music_moments to anon, authenticated;
+grant update, delete on public.music_moments to authenticated;
