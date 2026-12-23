@@ -53,3 +53,5 @@ npm run preview
 ## 👨‍💻 Autor
 
 Rodrigo Gomes — Desenvolvedor Full Stack & Especialista em Agentes de IA
+
+> Atenção ao republicar: `docs/og-preview.png` (imagem de prévia do link) existe só em `docs/` no GitHub. Ao gerar novo build e copiar `dist/` para `docs/`, preserve esse arquivo (cópia local em `public/og-preview.png` no clone de trabalho).
